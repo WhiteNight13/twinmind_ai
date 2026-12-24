@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TwinMind AI — Digital Twin Monitoring &amp; Diagnostics Workbench</title>
+
+    <!-- Technical Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="/css/style.css">
+
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+    <!-- Top Application Bar -->
+    <header class="top-nav">
+        <div class="brand-wrapper">
+            <div class="brand-logo" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="M12 3L3 8v8l9 5 9-5V8l-9-5z"/>
+                    <path d="M3 8l9 5 9-5"/>
+                    <path d="M12 13v8"/>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <h1>TwinMind AI</h1>
+                <span>Digital Twin Monitoring &amp; Diagnostics Workbench</span>
+            </div>
+        </div>
+
+        <div class="nav-actions">
+            <div id="ws-connection-pill" class="status-pill">
+                <span class="live-dot"></span> Telemetry Connected
+            </div>
+            <button id="btn-generate-report" class="btn btn-primary">
+                <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                Export Report
+            </button>
+        </div>
+    </header>
+
+    <!-- Dedicated 8-Asset Selector Bar -->
+    <nav class="fleet-bar" aria-label="Asset selector">
+        <span class="fleet-bar-label">Assets (8)</span>
+        <div class="fleet-tabs">
+            <button class="fleet-btn active" data-asset="motor_01"><span class="asset-idx">01</span>CNC Motor</button>
+            <button class="fleet-btn" data-asset="f1_engine_v6"><span class="asset-idx">02</span>F1 V6 Turbo</button>
+            <button class="fleet-btn" data-asset="motorbike_engine_07"><span class="asset-idx">03</span>Superbike V-Twin</button>
+            <button class="fleet-btn" data-asset="water_purifier_05"><span class="asset-idx">04</span>RO Water Plant</button>
+            <button class="fleet-btn" data-asset="server_rack_04"><span class="asset-idx">05</span>AI Server Blade</button>
+            <button class="fleet-btn" data-asset="pump_station_02"><span class="asset-idx">06</span>Booster Pump</button>
+            <button class="fleet-btn" data-asset="robot_arm_06"><span class="asset-idx">07</span>6-Axis Robot</button>
+            <button class="fleet-btn" data-asset="ev_powertrain_03"><span class="asset-idx">08</span>EV Powertrain</button>
+        </div>
+    </nav>
+
+    <main class="dashboard-container">
+
+        <!-- Fleet KPI Summary Row -->
+        <section class="kpi-banner" aria-label="Fleet key performance indicators">
+            <div class="kpi-card kpi-ok">
+                <div class="kpi-header"><span class="kpi-label">Fleet Health</span></div>
+                <div id="kpi-fleet-health" class="kpi-value text-ok">94.8%</div>
+                <div class="kpi-sub">Mean across 8 units</div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-header"><span class="kpi-label">Availability</span></div>
+                <div id="kpi-availability" class="kpi-value">99.2%</div>
+                <div class="kpi-sub">MTBF 720h / MTTR 2.5h</div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-header"><span class="kpi-label">Fleet OEE</span></div>
+                <div id="kpi-oee" class="kpi-value">92.4%</div>
+                <div class="kpi-sub">Equipment effectiveness</div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-header"><span class="kpi-label">Active Power</span></div>
+                <div id="kpi-total-power" class="kpi-value">1,025 kW</div>
+                <div class="kpi-sub">Combined instantaneous</div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-header"><span class="kpi-label">Shift Energy</span></div>
+                <div id="kpi-total-energy" class="kpi-value">2,840 kWh</div>
+                <div class="kpi-sub">Accumulated runtime</div>
+            </div>
+
+            <div class="kpi-card kpi-warn">
+                <div class="kpi-header"><span class="kpi-label">CO₂ Estimate</span></div>
+                <div id="kpi-carbon" class="kpi-value">1,192 kg</div>
+                <div class="kpi-sub">0.42 kg CO₂ / kWh factor</div>
+            </div>
+        </section>
+
+        <!-- Historical Replay Scrubber -->
+        <section class="time-travel-panel" aria-label="Telemetry replay">
+            <div class="time-travel-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                Telemetry Replay
+            </div>
+            <input type="range" id="time-travel-slider" class="scrubber-slider" min="0" max="100" value="100" aria-label="Replay frame slider">
+            <div id="time-readout-display" class="time-readout">LIVE STREAM</div>
+            <button id="btn-return-live" class="btn btn-primary btn-sm" style="display: none;">Return to Live</button>
+        </section>
+
+        <!-- Main Dual-Column Workspace -->
+        <div class="workspace-grid">
+
+            <!-- Left Column: 3D CAD Viewport + Live Telemetry + Charts -->
+            <div class="column-stack">
+
+                <!-- 3D Digital Twin Card -->
+                <section class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span id="active-asset-title">Motor 01 (CNC Drive Spindle)</span>
+                            <span id="asset-status-badge" class="status-pill status-healthy">HEALTHY</span>
+                        </div>
+
+                        <div class="twin-overlay-controls">
+                            <div class="segmented-group" role="group" aria-label="3D view mode">
+                                <button id="btn-view-all" class="btn" title="Show all 8 machines together on the workshop floor">Workshop Floor (8)</button>
+                                <button id="btn-view-focus" class="btn btn-primary" title="Inspect selected machine in detail">Single Machine</button>
+                            </div>
+                            <button id="btn-explode-view" class="btn btn-sm" title="Separate internal assemblies">Explode</button>
+                            <button id="btn-wireframe" class="btn btn-sm" title="Toggle CAD wireframe overlay">Wireframe</button>
+                            <button id="btn-autorotate" class="btn btn-sm" title="Toggle slow turntable orbit">Rotate</button>
+                            <button id="btn-pause-motion" class="btn btn-sm" title="Pause or resume moving machine animations">Pause</button>
+                            <button id="btn-reset-view" class="btn btn-sm" title="Reset camera angle">Reset</button>
+                        </div>
+                    </div>
+
+                    <div class="twin-3d-wrapper">
+                        <div id="twin-canvas-container"></div>
+
+                        <div class="twin-viewport-hint" id="viewport-hint">
+                            Drag to orbit &middot; Scroll to zoom &middot; Right-drag to pan &middot; Click part to inspect
+                        </div>
+
+                        <!-- Component Inspection Card -->
+                        <div class="twin-hud-info">
+                            <div class="hud-title">Component Inspector</div>
+                            <div class="hud-row">
+                                <span class="hud-label">Part:</span>
+                                <span id="hud-part-name" class="hud-val">None selected</span>
+                            </div>
+                            <div class="hud-row">
+                                <span class="hud-label">Est. Temp:</span>
+                                <span id="hud-part-temp" class="hud-val">--</span>
+                            </div>
+                            <div class="hud-row">
+                                <span class="hud-label">Condition:</span>
+                                <span id="hud-part-health" class="hud-val">--</span>
+                            </div>
+                            <div id="hud-part-desc" class="hud-desc">
+                                Click any sub-assembly on the 3D model to view operating notes and thermal estimate.
+                            </div>
+                        </div>
+
+                        <div class="twin-legend" aria-hidden="true">
+                            <span class="legend-item"><span class="legend-swatch" style="background:#1a7f37;"></span>Normal</span>
+                            <span class="legend-item"><span class="legend-swatch" style="background:#d9822b;"></span>Elevated</span>
+                            <span class="legend-item"><span class="legend-swatch" style="background:#c62828;"></span>Overtemp</span>
+                        </div>
+                    </div>
+
+                    <!-- Cyber Integrity Warning (hidden unless spoof injected) -->
+                    <div id="cyber-alert-box" class="cyber-alert-box">
+                        <strong>Sensor Integrity Alert:</strong>
+                        Possible data spoofing detected — reported casing temperature contradicts thermodynamic power dissipation.
+                    </div>
+
+                    <!-- Primary Sensor Telemetry Strip -->
+                    <div class="telemetry-strip">
+                        <div class="stat-box">
+                            <div class="stat-label">Speed</div>
+                            <div id="stat-rpm" class="stat-num">3000 RPM</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Operating Temp</div>
+                            <div id="stat-temp" class="stat-num">52.0°C</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Vibration RMS</div>
+                            <div id="stat-vibration" class="stat-num">1.4 mm/s</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Current Draw</div>
+                            <div id="stat-current" class="stat-num">18.5 A</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Active Power</div>
+                            <div id="stat-power" class="stat-num">11.2 kW</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Efficiency</div>
+                            <div id="stat-efficiency" class="stat-num">92.5%</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Bearing / Seal Wear</div>
+                            <div id="stat-wear" class="stat-num">5.0%</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Lubrication / Filter</div>
+                            <div id="stat-lubrication" class="stat-num">95.0%</div>
+                        </div>
+                    </div>
+
+                    <!-- Failure Horizon & RUL Readout Strip -->
+                    <div class="prognostic-strip">
+                        <div class="prog-box">
+                            <div class="prog-label">1h Risk</div>
+                            <div id="prognostic-1h" class="prog-val">--%</div>
+                        </div>
+                        <div class="prog-box">
+                            <div class="prog-label">24h Risk</div>
+                            <div id="prognostic-24h" class="prog-val">--%</div>
+                        </div>
+                        <div class="prog-box">
+                            <div class="prog-label">7d Risk</div>
+                            <div id="prognostic-7d" class="prog-val">--%</div>
+                        </div>
+                        <div class="prog-box">
+                            <div class="prog-label">Est. RUL</div>
+                            <div id="prognostic-rul" class="prog-val text-accent">-- hrs</div>
+                        </div>
+                        <div class="prog-box">
+                            <div class="prog-label">Confidence</div>
+                            <div id="prognostic-confidence" class="prog-val">--%</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Sensor Time-Series Charts -->
+                <section class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">Live Sensor Telemetry Streams</div>
+                        <span class="panel-subtitle">Rolling 35-sample buffer &middot; 5 Hz WebSocket</span>
+                    </div>
+                    <div class="charts-grid">
+                        <div class="chart-box">
+                            <div class="chart-title">Temperature (°C)</div>
+                            <canvas id="chart-temperature"></canvas>
+                        </div>
+                        <div class="chart-box">
+                            <div class="chart-title">Vibration Amplitude (mm/s)</div>
+                            <canvas id="chart-vibration"></canvas>
+                        </div>
+                        <div class="chart-box">
+                            <div class="chart-title">Power Draw (kW)</div>
+                            <canvas id="chart-power"></canvas>
+                        </div>
+                        <div class="chart-box">
+                            <div class="chart-title">Prognostic Risk Profile (%)</div>
+                            <canvas id="chart-risk-radar"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- Right Column: Analysis, What-If, Root Cause, Faults, Energy -->
+            <div class="column-stack">
+
+                <section class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">Diagnostics &amp; Simulation Tools</div>
+                        <span class="panel-subtitle">Interactive analysis</span>
+                    </div>
+
+                    <div class="sub-tabs" role="tablist">
+                        <button class="sub-tab-btn active" data-tab="tab-copilot" role="tab">Assistant</button>
+                        <button class="sub-tab-btn" data-tab="tab-whatif" role="tab">What-If Lab</button>
+                        <button class="sub-tab-btn" data-tab="tab-rca" role="tab">Root Cause</button>
+                        <button class="sub-tab-btn" data-tab="tab-faults" role="tab">Fault Injector</button>
+                        <button class="sub-tab-btn" data-tab="tab-energy" role="tab">Energy Optimizer</button>
+                    </div>
+
+                    <!-- 1. Assistant / Voice Tab -->
+                    <div id="tab-copilot" class="sub-tab-content">
+                        <div class="copilot-container">
+                            <div class="prompt-chips">
+                                <button class="chip-btn" data-prompt="Why is Formula 1 turbo overheating?">F1 turbo overheating?</button>
+                                <button class="chip-btn" data-prompt="Diagnose Superbike clutch wear">Superbike clutch wear</button>
+                                <button class="chip-btn" data-prompt="What is the RUL of Water Purifier membranes?">RO membrane RUL</button>
+                                <button class="chip-btn" data-prompt="Which machine wastes the most electricity?">Highest power draw</button>
+                                <button class="chip-btn" data-prompt="Show the 3 machines most likely to fail this week">Top risk units</button>
+                            </div>
+
+                            <div id="copilot-messages" class="copilot-messages">
+                                <div class="msg-bubble msg-ai"><strong>Engineering Assistant ready.</strong>
+Ask about active faults, failure probability, remaining useful life, or power consumption across any of the 8 modeled units. You can type below or use the microphone button.</div>
+                            </div>
+
+                            <div class="copilot-input-bar">
+                                <button id="mic-btn" class="mic-btn" title="Voice input (Speech-to-Text)" aria-label="Voice input">
+                                    <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                                </button>
+                                <input type="text" id="copilot-input" class="copilot-input" placeholder="Ask about temperature, vibration, RUL, or power...">
+                                <button id="btn-send-copilot" class="btn btn-primary" onclick="document.getElementById('copilot-input').dispatchEvent(new KeyboardEvent('keydown', {'key':'Enter'}))">
+                                    Send
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. What-If Simulation Lab -->
+                    <div id="tab-whatif" class="sub-tab-content" style="display: none;">
+                        <p class="tab-helper-text">
+                            Adjust operating setpoints on a cloned simulation instance to preview temperature, power, wear rate, and failure-risk deltas before committing changes to the live twin.
+                        </p>
+
+                        <div class="what-if-grid">
+                            <div class="slider-group">
+                                <div class="slider-label-row">
+                                    <span class="slider-name">Target Speed</span>
+                                    <span id="val-whatif-rpm" class="slider-val">3000 RPM</span>
+                                </div>
+                                <input type="range" id="whatif-rpm" class="scrubber-slider" min="500" max="15000" step="100" value="3000">
+                            </div>
+
+                            <div class="slider-group">
+                                <div class="slider-label-row">
+                                    <span class="slider-name">Mechanical Load</span>
+                                    <span id="val-whatif-load" class="slider-val">75%</span>
+                                </div>
+                                <input type="range" id="whatif-load" class="scrubber-slider" min="10" max="140" step="1" value="75">
+                            </div>
+
+                            <div class="slider-group">
+                                <div class="slider-label-row">
+                                    <span class="slider-name">Cooling Airflow</span>
+                                    <span id="val-whatif-cooling" class="slider-val">80%</span>
+                                </div>
+                                <input type="range" id="whatif-cooling" class="scrubber-slider" min="10" max="100" step="1" value="80">
+                            </div>
+
+                            <div class="slider-group">
+                                <div class="slider-label-row">
+                                    <span class="slider-name">Ambient Temp</span>
+                                    <span id="val-whatif-temp" class="slider-val">24°C</span>
+                                </div>
+                                <input type="range" id="whatif-temp" class="scrubber-slider" min="5" max="55" step="1" value="24">
+                            </div>
+                        </div>
+
+                        <div class="whatif-results-box">
+                            <div class="whatif-results-title">Projected Counterfactual Deltas</div>
+                            <div class="whatif-results-grid">
+                                <div>
+                                    <div class="whatif-metric-label">Temp</div>
+                                    <div id="delta-temp" class="whatif-metric-val">--</div>
+                                </div>
+                                <div>
+                                    <div class="whatif-metric-label">Power</div>
+                                    <div id="delta-power" class="whatif-metric-val">--</div>
+                                </div>
+                                <div>
+                                    <div class="whatif-metric-label">RUL Impact</div>
+                                    <div id="delta-rul" class="whatif-metric-val">--</div>
+                                </div>
+                                <div>
+                                    <div class="whatif-metric-label">Risk Delta</div>
+                                    <div id="delta-risk" class="whatif-metric-val">--</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 14px;">
+                            <div class="whatif-results-title">Preset Scenarios</div>
+                            <div id="preset-scenarios-container" class="scenario-card-deck"></div>
+                        </div>
+
+                        <button id="btn-apply-whatif-live" class="btn btn-primary" style="margin-top: 14px; width: 100%; justify-content: center;">
+                            Apply Setpoints to Live Twin
+                        </button>
+                    </div>
+
+                    <!-- 3. Root Cause Analysis -->
+                    <div id="tab-rca" class="sub-tab-content" style="display: none;">
+                        <div class="rca-summary-box">
+                            <div class="rca-eyebrow">Primary Diagnosed Cause</div>
+                            <div id="rca-primary-cause" class="rca-headline">System Operating in Nominal Equilibrium</div>
+                        </div>
+
+                        <div class="rca-eyebrow">Causal Propagation Chain</div>
+                        <ul id="rca-causal-chain" class="rca-chain-list">
+                            <li>Nominal operating load</li>
+                            <li>Adequate lubrication film</li>
+                            <li>Optimal heat dissipation and flow</li>
+                        </ul>
+
+                        <div class="rca-action-box">
+                            <div class="rca-action-label">Recommended Maintenance Action</div>
+                            <div id="rca-prescribed-action" class="rca-action-text">Continue standard scheduled monitoring cycle.</div>
+                        </div>
+
+                        <div style="font-size: 12px; color: var(--ink-secondary);">
+                            <strong>Estimated Avoidance:</strong> <span id="rca-downtime-saved" class="text-accent" style="font-weight: 600; font-family: var(--font-mono);">0.0 Hours Saved</span>
+                        </div>
+                    </div>
+
+                    <!-- 4. Fault Injector -->
+                    <div id="tab-faults" class="sub-tab-content" style="display: none;">
+                        <p class="tab-helper-text">
+                            Toggle simulated hardware faults or data spoofing on the currently selected asset to test physics propagation, 3D thermal response, and diagnostic outputs.
+                        </p>
+
+                        <div class="fault-grid">
+                            <div class="fault-toggle-box">
+                                <div>
+                                    <div class="fault-name">Bearing / Seal Fatigue</div>
+                                    <div class="fault-cat">Mechanical degradation</div>
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" class="fault-switch-input" data-fault="bearing_wear">
+                                    <span class="slider-switch"></span>
+                                </label>
+                            </div>
+
+                            <div class="fault-toggle-box">
+                                <div>
+                                    <div class="fault-name">Cooling / Filter Clog</div>
+                                    <div class="fault-cat">Thermal loss / fouling</div>
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" class="fault-switch-input" data-fault="cooling_failure">
+                                    <span class="slider-switch"></span>
+                                </label>
+                            </div>
+
+                            <div class="fault-toggle-box">
+                                <div>
+                                    <div class="fault-name">Supply Imbalance</div>
+                                    <div class="fault-cat">Electrical fault</div>
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" class="fault-switch-input" data-fault="electrical_imbalance">
+                                    <span class="slider-switch"></span>
+                                </label>
+                            </div>
+
+                            <div class="fault-toggle-box">
+                                <div>
+                                    <div class="fault-name">Sensor Spoofing</div>
+                                    <div class="fault-cat">Data integrity attack</div>
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" class="fault-switch-input" data-fault="sensor_spoof">
+                                    <span class="slider-switch"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 5. Energy Optimization -->
+                    <div id="tab-energy" class="sub-tab-content" style="display: none;">
+                        <div class="energy-hero">
+                            <div>
+                                <div class="stat-label">Estimated Energy Savings</div>
+                                <div id="opt-savings-pct" class="energy-kpi-val text-ok">18.4%</div>
+                            </div>
+                            <div style="text-align: right;">
+                                <div class="stat-label">Power Reduction</div>
+                                <div id="opt-power-reduction" class="energy-kpi-val text-accent">2.1 kW</div>
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+                            <div class="stat-box">
+                                <div class="stat-label">Annual Cost Saved</div>
+                                <div id="opt-cost-saved" class="stat-num text-ok">$2,575</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-label">Annual CO₂ Avoided</div>
+                                <div id="opt-co2-saved" class="stat-num text-accent">7,725 kg</div>
+                            </div>
+                        </div>
+
+                        <div id="opt-explanation" class="energy-note">
+                            Adjusting operational RPM and cooling duty cycle reduces parasitic losses while staying within required load envelope.
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Online Model Tracking Card -->
+                <section class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">Model Training Tracker</div>
+                        <button id="btn-trigger-retrain" class="btn btn-sm">Run Retrain Cycle</button>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px;">
+                        <div>
+                            <div class="stat-label">Simulated Validation Accuracy</div>
+                            <div id="self-learning-accuracy" class="kpi-value text-accent">98.4%</div>
+                        </div>
+                        <div style="text-align: right;">
+                            <div class="stat-label">Active Iteration</div>
+                            <div id="self-learning-cycles" style="font-size: 13.5px; font-weight: 600; font-family: var(--font-mono); color: var(--ink);">Cycle #14</div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+
+        <!-- Fleet Overview Matrix -->
+        <section class="panel-card">
+            <div class="panel-header">
+                <div class="panel-title">Fleet Health Overview</div>
+                <span class="panel-subtitle">Click any card to focus that unit</span>
+            </div>
+            <div id="fleet-heatmap-container" class="fleet-heatmap-grid"></div>
+        </section>
+
+    </main>
+
+    <footer class="page-footer">
+        <span>TwinMind AI &mdash; Final-Year Engineering Digital Twin Prototype</span>
+        <span>Backend: FastAPI &middot; WebSocket 5 Hz &middot; NumPy Physics &amp; Prognostics &middot; Three.js WebGL</span>
+    </footer>
+
+    <!-- Application Scripts -->
+    <script src="/js/three_twin.js"></script>
+    <script src="/js/twin_detail_pack.js"></script>
+    <script src="/js/charts.js"></script>
+    <script src="/js/voice_copilot.js"></script>
+    <script src="/js/scenario_lab.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+</html>
